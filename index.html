@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="paper">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>LAB-05 · Tiny 3D Roguelite // Another Solution Lab</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none'%3E%3Crect width='100' height='100' rx='22' fill='%23002FA7'/%3E%3Cpolygon points='44,29 63,40 63,62 44,73 25,62 25,40' stroke='%23FAFAF8' stroke-width='8' stroke-linejoin='round'/%3E%3Cpath d='M26 40 L44 51 L62 40 M44 51 L44 72' stroke='%23FAFAF8' stroke-width='7.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='77' cy='23' r='6.5' fill='%2367E8F9'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="game-stage" class="game-stage">
+      <canvas id="webgl-canvas" aria-label="Tiny 3D Roguelite WebGL Arena"></canvas>
+      <div class="scanline-overlay" aria-hidden="true"></div>
+      <div class="vignette-overlay" aria-hidden="true"></div>
+      <div id="low-hp-vignette" class="low-hp-vignette hidden" aria-hidden="true"></div>
+      <div id="boss-red-strobe" class="boss-red-strobe hidden" aria-hidden="true"></div>
+
+      <!-- Floating Damage / Taunt / Callout Layer -->
+      <div id="floating-layer" class="floating-layer" aria-hidden="true"></div>
+
+      <!-- Mobile Floating Landscape Touch Controls -->
+      <div id="touch-controls" class="touch-controls hidden">
+        <div id="touch-joystick-zone" class="touch-joystick-zone" aria-label="Move Joystick Zone">
+          <div id="joy-base" class="joy-base hidden">
+            <div id="joy-stick" class="joy-stick"></div>
+          </div>
+          <span class="joy-hint mono" data-i18n="joyHint">左指滑动移动</span>
+        </div>
+
+        <div id="touch-skill-cluster" class="touch-skill-cluster" aria-label="Skill Wheel">
+          <button type="button" id="touch-skill-q" class="touch-skill-btn skill-q ready" data-key="q" aria-label="Orbital Laser">
+            <div class="t-skill-cd" id="touch-q-cdbar"></div>
+            <span class="t-skill-key mono">Q</span>
+            <span class="t-skill-name" id="touch-q-label" data-i18n="skillQShort">激光</span>
+            <span class="t-skill-cdtext mono" id="touch-q-cd"></span>
+          </button>
+
+          <button type="button" id="touch-skill-e" class="touch-skill-btn skill-e ready" data-key="e" aria-label="Flux Singularity">
+            <div class="t-skill-cd" id="touch-e-cdbar"></div>
+            <span class="t-skill-key mono">E</span>
+            <span class="t-skill-name" id="touch-e-label" data-i18n="skillEShort">黑洞</span>
+            <span class="t-skill-cdtext mono" id="touch-e-cd"></span>
+          </button>
+
+          <button type="button" id="touch-skill-r" class="touch-skill-btn skill-r ready" data-key="r" aria-label="Cluster Mines">
+            <div class="t-skill-cd" id="touch-r-cdbar"></div>
+            <span class="t-skill-key mono">R</span>
+            <span class="t-skill-name" id="touch-r-label" data-i18n="skillRShort">爆雷</span>
+            <span class="t-skill-cdtext mono" id="touch-r-cd"></span>
+          </button>
+
+          <button type="button" id="btn-touch-dash" class="touch-dash-btn ready" aria-label="Dash">
+            <div id="touch-dash-fill" class="touch-dash-fill"></div>
+            <span class="touch-dash-label mono" data-i18n="dashLabel">冲刺</span>
+            <span id="touch-dash-count" class="touch-dash-count mono">3</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- In-Game Lab Dark Terminal HUD -->
+      <div id="hud" class="hud hidden" role="region" aria-label="Tactical HUD">
+        <header class="hud-top">
+          <!-- Compact Mobile Vitals -->
+          <div class="mobile-vitals-strip" id="mobile-vitals-strip">
+            <div class="m-vitals-row">
+              <span class="op-callsign" id="m-hud-mech-name">UNIT 01</span>
+              <span class="mono m-hp-num" id="m-hud-hp-text">100/100</span>
+            </div>
+            <div class="hp-track compact">
+              <div class="hp-fill" id="m-hud-hp-fill"></div>
+            </div>
+            <div class="m-weapon-pills" id="m-hud-weapon-pills"></div>
+          </div>
+
+          <div class="telemetry-panel">
+            <div class="status-dot" aria-hidden="true"></div>
+            <span class="mono cyan-glow" id="hud-zone-label">Sector A</span>
+          </div>
+
+          <div class="wave-timer-panel" id="hud-timer-panel">
+            <div class="wave-badge">
+              <span id="hud-wave">WAVE 01 / 05</span>
+              <span id="hud-danger-tag" class="danger-tag">D1</span>
+            </div>
+            <div class="timer-readout mono" id="hud-timer">38.0s</div>
+            <div class="timer-sub mono" id="hud-timer-sub" data-i18n="timerSubDefault">WAVE CLOCK</div>
+          </div>
+
+          <div class="combat-stats-panel">
+            <div class="stat-box">
+              <span class="label-muted" data-i18n="chipsLabel">芯片</span>
+              <span class="mono chip-val" id="hud-chips">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="label-muted" data-i18n="killsLabel">击毁</span>
+              <span class="mono stat-val" id="hud-kills">0</span>
+            </div>
+            <div class="stat-box combo-box" id="hud-combo-box">
+              <span class="label-muted" data-i18n="comboLabel">连杀</span>
+              <span class="mono combo-val" id="hud-combo">x1.0</span>
+            </div>
+            <button type="button" id="btn-hud-pause" class="hud-icon-btn mono" aria-label="Pause" title="Pause [ESC]">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <rect x="3" y="2.5" width="3.5" height="11" rx="0.8"/>
+                <rect x="9.5" y="2.5" width="3.5" height="11" rx="0.8"/>
+              </svg>
+            </button>
+            <button type="button" id="btn-hud-lang" class="lang-toggle-btn mono" aria-label="Language toggle" title="Switch Language">EN / 中文</button>
+            <button type="button" id="btn-mute-toggle" class="hud-icon-btn mono" aria-label="Mute toggle" title="Mute / Unmute"></button>
+          </div>
+        </header>
+
+        <!-- Non-blocking Quick Onboarding Toast -->
+        <div id="quick-guide-toast" class="quick-guide-toast hidden mono"></div>
+
+        <!-- Non-blocking Mid-Battle Tactical Radio Comms -->
+        <div id="comms-radio-bar" class="comms-radio-bar hidden" role="status" aria-live="polite">
+          <span class="comms-dot" aria-hidden="true"></span>
+          <span id="comms-speaker" class="comms-speaker mono">COMMS</span>
+          <span id="comms-text" class="comms-text">...</span>
+        </div>
+
+        <!-- Dynamic Boss Health Bar -->
+        <div id="boss-bar-container" class="boss-bar-container hidden">
+          <div class="boss-header">
+            <svg class="boss-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M8 1.8L14.5 13.5H1.5L8 1.8Z"/><path d="M8 6.2V9.5"/><circle cx="8" cy="11.5" r="0.6" fill="currentColor"/>
+            </svg>
+            <span class="boss-name" id="boss-name" data-i18n="bossWarn">BOSS THREAT</span>
+            <span class="mono boss-hp-text" id="boss-hp-text">100%</span>
+          </div>
+          <div class="boss-track">
+            <div class="boss-fill" id="boss-hp-fill"></div>
+          </div>
+        </div>
+
+        <!-- Event Alert Banner -->
+        <div id="alert-banner" class="alert-banner hidden" role="status" aria-live="polite">
+          <div class="alert-stripe"></div>
+          <div class="alert-text" id="alert-text">WAVE 01</div>
+          <div class="alert-stripe"></div>
+        </div>
+
+        <!-- Bottom HUD -->
+        <footer class="hud-bottom">
+          <!-- Bottom Left: Prominent HP + Dash CD + Weapons -->
+          <section class="vitals-panel" aria-label="Unit Vitals">
+            <div class="vitals-header">
+              <span class="op-callsign" id="hud-mech-name">UNIT 01</span>
+              <span class="mono hp-num" id="hud-hp-text">100 / 100</span>
+            </div>
+            <div class="hp-track prominent" role="progressbar" aria-valuemin="0" aria-valuemax="120" aria-valuenow="100">
+              <div class="hp-fill" id="hud-hp-fill"></div>
+            </div>
+
+            <div class="dash-gauge-row">
+              <span class="mono label-muted"><span data-i18n="dashWord">冲刺</span> <span class="key-hint">[SPACE]</span></span>
+              <div class="dash-pips" id="hud-dash-pips">
+                <span class="pip active"></span>
+                <span class="pip active"></span>
+                <span class="pip active"></span>
+              </div>
+              <div class="dash-cd-track">
+                <div class="dash-cd-fill" id="hud-dash-cd-fill"></div>
+              </div>
+              <span class="mono dash-cd-text" id="hud-dash-cd-text" data-i18n="dashFull">FULL</span>
+            </div>
+
+            <div class="weapon-pills" id="hud-weapon-pills"></div>
+
+            <div class="weapon-row">
+              <span class="mono label-muted" data-i18n="skillBookTip">拾取技能书即时进化大招</span>
+              <button type="button" id="btn-autofire" class="autofire-pill active" title="Auto-Aim Toggle">
+                <span class="dot"></span> <span data-i18n="autoAimOn">自动索敌</span> <span class="key-hint">[F]</span>: <span data-i18n="on">开</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Bottom Right: Stratagem Rack -->
+          <section class="stratagem-rack" aria-label="Stratagems">
+            <div class="rack-header mono" data-i18n="rackHeader">战术技能 · 自动锁群</div>
+            <div class="stratagem-cards">
+              <button type="button" class="strat-card ready" id="strat-q" data-key="q">
+                <div class="strat-key">Q</div>
+                <div class="strat-icon cyan" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 2v14M7 17l5 5 5-5M4 22h16" />
+                  </svg>
+                </div>
+                <div class="strat-info">
+                  <span class="strat-title" id="strat-q-title" data-i18n="stratQTitle">天基激光炮</span>
+                  <span class="strat-sub mono" id="strat-q-status" data-i18n="ready">READY</span>
+                </div>
+                <div class="strat-cd-bar" id="strat-q-bar"></div>
+              </button>
+
+              <button type="button" class="strat-card ready" id="strat-e" data-key="e">
+                <div class="strat-key">E</div>
+                <div class="strat-icon klein" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M12 3a9 9 0 0 1 9 9M12 21a9 9 0 0 1-9-9" />
+                    <path d="M12 6a6 6 0 0 0-6 6M12 18a6 6 0 0 0 6-6" />
+                  </svg>
+                </div>
+                <div class="strat-info">
+                  <span class="strat-title" id="strat-e-title" data-i18n="stratETitle">克莱因黑洞</span>
+                  <span class="strat-sub mono" id="strat-e-status" data-i18n="ready">READY</span>
+                </div>
+                <div class="strat-cd-bar" id="strat-e-bar"></div>
+              </button>
+
+              <button type="button" class="strat-card ready" id="strat-r" data-key="r">
+                <div class="strat-key">R</div>
+                <div class="strat-icon amber" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polygon points="12 2 21 7 21 17 12 22 3 17 3 7" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                </div>
+                <div class="strat-info">
+                  <span class="strat-title" id="strat-r-title" data-i18n="stratRTitle">连环震爆雷</span>
+                  <span class="strat-sub mono" id="strat-r-status" data-i18n="ready">READY</span>
+                </div>
+                <div class="strat-cd-bar" id="strat-r-bar"></div>
+              </button>
+            </div>
+          </section>
+        </footer>
+      </div>
+
+      <!-- Start / Swiss Paper Lab Portal Shell -->
+      <div id="start-screen" class="overlay-screen scrollable lab-portal-shell">
+        <header class="lab-topbar">
+          <div class="lab-brand-group">
+            <svg class="lab-logo-svg" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+              <rect width="100" height="100" rx="22" fill="#002FA7"/>
+              <polygon points="44,29 63,40 63,62 44,73 25,62 25,40" stroke="#FAFAF8" stroke-width="8" stroke-linejoin="round"/>
+              <path d="M26 40 L44 51 L62 40 M44 51 L44 72" stroke="#FAFAF8" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="77" cy="23" r="6.5" fill="#67E8F9"/>
+            </svg>
+            <div class="lab-brand-meta">
+              <span class="lab-eyebrow mono" data-i18n="labEyebrow">ANOTHER SOLUTION LAB // LAB-05 · BY GARY</span>
+              <span class="lab-slogan" data-i18n="labSlogan">世界不只有一种解法 · 不做概念玩具</span>
+            </div>
+          </div>
+
+          <div id="pack-switcher" class="pack-switcher" aria-label="Game Pack Switcher"></div>
+
+          <div class="lab-top-actions">
+            <button type="button" id="btn-open-links" class="lab-chip-btn mono">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path d="M6.5 9.5L9.5 6.5M5.5 11.5H4a2.5 2.5 0 010-5h2m4-2H12a2.5 2.5 0 010 5h-2"/>
+              </svg>
+              <span data-i18n="btnLinks">在线体验链接</span>
+            </button>
+            <button type="button" id="btn-theme-toggle" class="lab-chip-btn theme-toggle-btn mono" aria-label="Toggle portal theme">PAPER</button>
+            <button type="button" id="btn-start-lang" class="lab-chip-btn lang-toggle-btn mono" aria-label="Language toggle">EN / 中文</button>
+          </div>
+        </header>
+
+        <main class="portal-main">
+          <div class="briefing-card wide">
+            <div class="start-top-bar">
+              <div class="card-tag mono" id="pack-badge">LAB-05 // SINGLEFILE 3D ROGUELITE</div>
+              <div class="pack-tagline mono" id="pack-tagline"></div>
+            </div>
+
+            <div class="title-header-row">
+              <h1 class="game-title" id="pack-title">TINY 3D ROGUELITE</h1>
+              <span class="title-sub mono" id="pack-subtitle"></span>
+            </div>
+            <p class="game-lead" id="pack-lead"></p>
+
+            <div class="section-label mono">
+              <span data-i18n="pickHero">选择出战单位</span>
+              <span class="start-tips mono" data-i18n="startTips">自动开火 · Q/E/R 战术大招</span>
+            </div>
+            <div id="mech-picker-grid" class="mech-picker-grid"></div>
+
+            <div id="danger-picker" class="danger-picker"></div>
+
+            <button type="button" id="btn-deploy" class="btn-primary">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path d="M4 2.8L13.2 8 4 13.2V2.8Z"/>
+              </svg>
+              <span class="mono"><span data-i18n="btnDeploy">立即出击</span> <span class="key-hint">[ENTER]</span></span>
+            </button>
+
+            <div class="start-secondary-row">
+              <button type="button" id="btn-open-hangar" class="btn-secondary mono">
+                <span data-i18n="btnHangarPrefix">机库强化 (持有芯片: </span><strong id="meta-chips-val">0</strong><span data-i18n="btnHangarSuffix">)</span>
+              </button>
+              <button type="button" id="btn-watch-story" class="btn-secondary mono" data-i18n="btnStory">
+                观看开场漫画 (5 幕)
+              </button>
+            </div>
+          </div>
+        </main>
+      </div>
+
+      <!-- Playable URLs & Quick Deploy Links Modal -->
+      <div id="links-modal" class="overlay-screen scrollable hidden lab-portal-modal" role="dialog" aria-modal="true" aria-label="Live Playable Links">
+        <div class="hangar-card links-card">
+          <div class="shop-header">
+            <div>
+              <h2 data-i18n="linksTitle">LAB-05 在线可玩与快速部署链接</h2>
+              <div class="mono label-muted" data-i18n="linksSub">单文件 3D 肉鸽底座：点击直玩内置示例与起手模板。</div>
+            </div>
+            <button type="button" id="btn-close-links" class="btn-secondary mono" data-i18n="btnCloseLinks">收起</button>
+          </div>
+          <div id="links-list" class="links-list"></div>
+        </div>
+      </div>
+
+      <!-- Collapsible Meta Hangar Upgrades Modal -->
+      <div id="hangar-modal" class="overlay-screen scrollable hidden lab-portal-modal" role="dialog" aria-modal="true" aria-label="Hangar Upgrades">
+        <div class="hangar-card">
+          <div class="shop-header">
+            <div>
+              <h2 data-i18n="hangarTitle">机库永久强化终端</h2>
+              <div class="mono label-muted" data-i18n="hangarSub">每局结算自动回收芯片，永久提升基础属性</div>
+            </div>
+            <div class="shop-wallet mono"><span data-i18n="hangarHeld">可用芯片：</span><span id="hangar-chips-val">0</span></div>
+          </div>
+          <div id="meta-upgrades-grid" class="meta-upgrades-grid"></div>
+          <button type="button" id="btn-close-hangar" class="btn-primary mono" data-i18n="hangarClose">保存并返回大厅</button>
+        </div>
+      </div>
+
+      <!-- Pause Modal (In-Game Dark Terminal) -->
+      <div id="pause-modal" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-label="Simulation Paused">
+        <div class="pause-card">
+          <div class="debrief-badge mono" data-i18n="pauseBadge">SIMULATION PAUSED // TACTICAL HOLD</div>
+          <h2 class="debrief-title" data-i18n="pauseTitle">战局已暂停</h2>
+          <p class="pause-controls mono" data-i18n="pauseControls">WASD 移动 · SPACE 冲刺 · Q/E/R 释放大招 · F 切换自动索敌 · ESC 继续</p>
+          <div class="pause-actions">
+            <button type="button" id="btn-pause-resume" class="btn-primary mono" data-i18n="pauseResume">继续战斗 [ESC]</button>
+            <button type="button" id="btn-pause-restart" class="btn-secondary mono" data-i18n="pauseRestart">重开本局</button>
+            <button type="button" id="btn-pause-quit" class="btn-secondary mono" data-i18n="pauseQuit">返回 Lab 启动大厅</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5-Panel Cinematic Motion Comic Cutscene -->
+      <div id="cutscene-screen" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-label="Intro Story">
+        <div id="cutscene-card" class="cutscene-card">
+          <div class="cutscene-top">
+            <span id="cutscene-chapter" class="mono cyan-glow">01 / 05</span>
+            <div id="cutscene-dots" class="cutscene-dots" aria-hidden="true"></div>
+            <div class="cutscene-top-actions">
+              <button type="button" id="btn-cutscene-lang" class="lang-toggle-btn mono" aria-label="Language toggle">EN / 中文</button>
+              <button type="button" id="btn-cutscene-skip" class="btn-skip mono"><span data-i18n="btnSkip">跳过剧情</span> <span class="key-hint">[ESC]</span></button>
+            </div>
+          </div>
+          <div class="cutscene-body">
+            <div class="cutscene-art-wrap">
+              <div id="cutscene-art" class="cutscene-art" title="Click to continue"></div>
+              <div id="cutscene-fx" class="cutscene-fx-layer"></div>
+            </div>
+            <div class="cutscene-comms-col">
+              <div id="cutscene-channel" class="comms-channel mono">CH-07</div>
+              <div class="cutscene-dialogue" id="cutscene-dialogue-box">
+                <div id="cutscene-speaker" class="speaker-tag">UNIT 01</div>
+                <p id="cutscene-line" class="dialogue-text">“...”</p>
+              </div>
+              <button type="button" id="btn-cutscene-next" class="btn-primary">NEXT ▶ <span class="key-hint">[SPACE]</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Between-Wave Supply Terminal Modal -->
+      <div id="shop-screen" class="overlay-screen scrollable hidden" role="dialog" aria-modal="true" aria-label="Supply Terminal">
+        <div class="shop-container">
+          <div class="shop-header">
+            <div>
+              <h2 id="shop-wave-title">WAVE 1 CLEARED // SUPPLY TERMINAL</h2>
+              <div class="mono cyan-glow" id="shop-next-zone">NEXT SECTOR</div>
+            </div>
+            <div class="shop-wallet-row">
+              <button type="button" id="btn-shop-lang" class="lang-toggle-btn mono" aria-label="Language toggle">EN / 中文</button>
+              <div class="shop-wallet mono"><span data-i18n="shopWalletLabel">当前芯片：</span><span id="shop-chips">0</span></div>
+            </div>
+          </div>
+
+          <div class="shop-sublabel mono" data-i18n="shopSublabel">当前武装（4 槽上限 · 同名自动二合一升星）</div>
+          <div id="shop-loadout" class="shop-loadout"></div>
+          <div id="shop-synergies" class="shop-synergies"></div>
+
+          <div id="shop-cards" class="shop-cards"></div>
+
+          <div class="shop-actions">
+            <button type="button" id="btn-shop-reroll" class="btn-secondary mono">REROLL (-10)</button>
+            <button type="button" id="btn-shop-next" class="btn-primary">DEPLOY NEXT WAVE</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- End / Debrief Modal -->
+      <div id="debrief-screen" class="overlay-screen scrollable hidden" role="dialog" aria-modal="true" aria-label="Mission Debrief">
+        <div class="debrief-card">
+          <div class="debrief-header-row">
+            <div class="debrief-badge mono" id="debrief-badge">VICTORY</div>
+            <button type="button" id="btn-debrief-lang" class="lang-toggle-btn mono" aria-label="Language toggle">EN / 中文</button>
+          </div>
+          <h2 class="debrief-title" id="debrief-title">ALL SECTORS SECURED</h2>
+          <p class="debrief-desc" id="debrief-desc"></p>
+
+          <div class="debrief-stats">
+            <div class="d-stat">
+              <span class="label-muted" data-i18n="debriefStatWave">推进波次</span>
+              <span class="mono d-val" id="end-time">1 / 5</span>
+            </div>
+            <div class="d-stat">
+              <span class="label-muted" data-i18n="debriefStatKills">累计击毁</span>
+              <span class="mono d-val" id="end-kills">0</span>
+            </div>
+            <div class="d-stat">
+              <span class="label-muted" data-i18n="debriefStatCombo">峰值连杀</span>
+              <span class="mono d-val" id="end-combo">x1.0</span>
+            </div>
+            <div class="d-stat">
+              <span class="label-muted" data-i18n="debriefStatChips">回收芯片</span>
+              <span class="mono d-val" id="end-strat">+0</span>
+            </div>
+          </div>
+
+          <div class="debrief-actions">
+            <button type="button" id="btn-redeploy" class="btn-primary">
+              <span class="mono"><span data-i18n="btnRedeploy">返回实验大厅 / 重开</span> <span class="key-hint">[ENTER]</span></span>
+            </button>
+            <button type="button" id="btn-debrief-hangar" class="btn-secondary mono" data-i18n="btnDebriefHangar">
+              前往机库升级
+            </button>
+          </div>
+
+          <div class="creator-credits" id="debrief-credits">
+            <div class="creator-row" id="debrief-credit-row"></div>
+            <div class="creator-invite" id="debrief-credit-invite"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

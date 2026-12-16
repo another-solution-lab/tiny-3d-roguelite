@@ -1,0 +1,22 @@
+{
+  "name": "tiny-3d-roguelite",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "LAB-05 · Tiny Single-File 3D Roguelite Kit (Engine + Pluggable Game Packs + Procedural WebGL/WebAudio)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:starter": "GAME=starter vite build",
+    "build:demo": "GAME=iron-harbor vite build",
+    "new-game": "node scripts/new-game.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0",
+    "vite-plugin-singlefile": "^2.0.3"
+  }
+}
