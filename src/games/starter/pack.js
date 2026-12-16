@@ -7,7 +7,7 @@ export const GAME_PACK = {
   storageKey: 'tiny3d_starter_meta_v1',
   defaultPilotId: 'klein_unit',
   name: { zh: '克莱因协议 · 极简起手模板', en: 'KLEIN PROTOCOL · STARTER' },
-  subtitle: { zh: '极简起手模板', en: 'STARTER TEMPLATE' },
+  subtitle: { zh: '极简起手模板', en: 'STARTER' },
   tagline: {
     zh: '0 张外部图片 · 3 波轻肉鸽闭环 · 复制即改的黄金起手骨架',
     en: '0 external images · 3-wave roguelite loop · Clone-ready minimal starter',
